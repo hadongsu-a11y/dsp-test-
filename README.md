@@ -1,6 +1,8 @@
 # dsp-test — Rubber Band R3 / R2 vs WSOLA 비교 테스트
 
-라이브: https://hadongsu-a11y.github.io/dsp-test/
+라이브: https://hadongsu-a11y.github.io/dsp-test-/ (저장소 `hadongsu-a11y/dsp-test-`; 이름을 `dsp-test` 로 바꾸면 주소도 `/dsp-test/` 가 됩니다)
+
+저장소: https://github.com/hadongsu-a11y/dsp-test-
 
 본 앱(`hadongsu-a11y/chord-charts`)과 **완전히 분리된** 실시간 오디오 DSP 비교 테스트 페이지입니다.
 본 앱은 전혀 건드리지 않았고, 이 저장소에는 **코드·WASM·라이선스만** 올라갑니다. 오디오 파일은 저장소에 없습니다.
