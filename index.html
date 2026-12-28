@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080a0f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>DSP Test · Rubber Band R3 / R2 vs WSOLA</title>
+<style>
+  :root{
+    --bg:#080a0f; --card:rgba(255,255,255,.045); --card2:rgba(255,255,255,.025);
+    --line:rgba(255,255,255,.085); --line2:rgba(255,255,255,.14);
+    --text:#eef1f7; --dim:#8d96a8; --dim2:#5f6879;
+    --accent:#6c9cff; --accent2:#9b7bff; --key:#ffb454; --loop:#3ddc97; --danger:#ff5d6c; --warn:#ffc857;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+    -webkit-text-size-adjust:100%; font-size:16px; line-height:1.4;}
+  body{min-height:100vh; background:
+    radial-gradient(900px 480px at 50% -8%, rgba(66,92,170,.42) 0%, rgba(66,92,170,0) 62%),
+    radial-gradient(700px 380px at 100% 30%, rgba(120,80,220,.14) 0%, transparent 60%),
+    var(--bg);}
+  button{font:inherit; color:inherit; border:0; background:none; cursor:pointer; touch-action:manipulation; user-select:none; -webkit-user-select:none;}
+  button:active{transform:scale(.97);}
+  input[type=range]{-webkit-appearance:none; appearance:none; background:transparent;}
+  input[type=range]:focus{outline:none;}
+  .wrap{max-width:540px; margin:0 auto; padding:calc(14px + env(safe-area-inset-top)) 14px calc(34px + env(safe-area-inset-bottom));}
+  .num{font-variant-numeric:tabular-nums;}
+
+  /* header */
+  header{display:flex; align-items:center; justify-content:space-between; gap:10px; margin:4px 2px 12px;}
+  .brand{display:flex; align-items:center; gap:10px; min-width:0;}
+  .logo{width:38px; height:38px; border-radius:12px; flex:0 0 38px; display:flex; align-items:center; justify-content:center;
+    background:linear-gradient(135deg,#4f7dff,#8b5cf6); box-shadow:0 6px 18px rgba(79,125,255,.35);}
+  .logo svg{width:22px; height:22px;}
+  .brand h1{margin:0; font-size:17px; font-weight:750; letter-spacing:.2px;}
+  .brand p{margin:1px 0 0; font-size:11.5px; color:var(--dim); letter-spacing:.3px;}
+  .badge{display:flex; align-items:center; gap:7px; padding:7px 11px; border-radius:999px; font-size:12.5px; font-weight:650;
+    background:rgba(255,255,255,.06); border:1px solid var(--line); white-space:nowrap;}
+  .badge .dot{width:8px; height:8px; border-radius:50%; background:var(--dim2); flex:0 0 8px;}
+  .badge[data-st=ready] .dot{background:var(--accent); box-shadow:0 0 8px var(--accent);}
+  .badge[data-st=playing] .dot{background:var(--loop); box-shadow:0 0 10px var(--loop);}
+  .badge[data-st=building] .dot{background:var(--warn); animation:pulse 1s infinite;}
+  .badge[data-st=error] .dot{background:var(--danger); box-shadow:0 0 8px var(--danger);}
+  @keyframes pulse{50%{opacity:.35;}}
+
+  /* chips */
+  .chips{display:flex; flex-wrap:wrap; gap:6px; margin:0 2px 10px;}
+  .chip{font-size:11px; padding:4px 8px; border-radius:8px; background:rgba(255,255,255,.045); border:1px solid var(--line);
+    color:var(--dim); white-space:nowrap; font-variant-numeric:tabular-nums;}
+  .chip b{color:var(--text); font-weight:650;}
+  .chip.ok b{color:var(--loop);}
+  .chip.warn{color:var(--warn); border-color:rgba(255,200,87,.35);}
+  .chip.err{color:var(--danger); border-color:rgba(255,93,108,.4);}
+
+  /* error banner */
+  .err{display:flex; gap:10px; align-items:flex-start; margin:0 0 10px; padding:11px 12px; border-radius:14px;
+    background:rgba(255,93,108,.12); border:1px solid rgba(255,93,108,.45); color:#ffd7db; font-size:12.5px;}
+  .err.warnbox{background:rgba(255,200,87,.10); border-color:rgba(255,200,87,.45); color:#ffe9bd;}
+  .err pre{margin:0; flex:1; white-space:pre-wrap; word-break:break-word; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11.5px; line-height:1.45; user-select:text; -webkit-user-select:text;}
+  .err button{flex:0 0 auto; padding:2px 8px; border-radius:8px; background:rgba(255,255,255,.1); font-size:12px;}
+  .hidden{display:none !important;}
+
+  /* cards */
+  .card{background:linear-gradient(180deg, var(--card), var(--card2)); border:1px solid var(--line); border-radius:20px;
+    padding:14px; margin-bottom:11px; box-shadow:0 12px 30px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.05);}
+  .label{font-size:11.5px; font-weight:700; letter-spacing:.8px; color:var(--dim); text-transform:uppercase; margin-bottom:9px;}
+
+  /* source */
+  .srcrow{display:grid; grid-template-columns:1fr 1fr; gap:8px;}
+  .srcbtn{display:flex; align-items:center; justify-content:center; gap:7px; height:46px; border-radius:14px; font-size:14px; font-weight:650;
+    background:rgba(255,255,255,.06); border:1px solid var(--line2);}
+  .srcbtn.primary{background:linear-gradient(135deg, rgba(108,156,255,.26), rgba(155,123,255,.22)); border-color:rgba(108,156,255,.5);}
+  .srcbtn svg{width:17px; height:17px; opacity:.9;}
+  .srcinfo{margin-top:10px; font-size:12.5px; color:var(--dim); display:flex; align-items:center; justify-content:space-between; gap:8px;}
+  .srcinfo b{color:var(--text); font-weight:650; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .loadwrap{margin-top:9px;}
+  .loadbar{height:5px; border-radius:3px; background:rgba(255,255,255,.09); overflow:hidden;}
+  .loadfill{height:100%; width:0%; border-radius:3px; background:linear-gradient(90deg,var(--accent),var(--accent2)); transition:width .12s linear;}
+  .loadtext{margin-top:5px; font-size:11px; color:var(--dim);}
+
+  /* now playing */
+  .trackline{display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin-bottom:10px;}
+  #trackTitle{font-size:15px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  #trackMeta{font-size:11.5px; color:var(--dim); white-space:nowrap;}
+  .seekouter{position:relative; height:34px;}
+  .seektrack{position:absolute; left:0; right:0; top:50%; height:7px; transform:translateY(-50%); border-radius:4px; background:rgba(255,255,255,.10); overflow:hidden;}
+  .loopzone{position:absolute; top:0; bottom:0; background:rgba(61,220,151,.42); border-left:2px solid var(--loop); border-right:2px solid var(--loop); display:none;}
+  .seekfill{position:absolute; left:0; top:0; bottom:0; width:0%; background:linear-gradient(90deg,var(--accent),var(--accent2)); border-radius:4px;}
+  #seek{position:absolute; inset:0; width:100%; height:34px; margin:0;}
+  #seek::-webkit-slider-runnable-track{height:34px; background:transparent;}
+  #seek::-webkit-slider-thumb{-webkit-appearance:none; width:18px; height:18px; margin-top:8px; border-radius:50%; background:#fff; box-shadow:0 1px 6px rgba(0,0,0,.6); border:0;}
+  #seek::-moz-range-track{height:34px; background:transparent;}
+  #seek::-moz-range-thumb{width:18px; height:18px; border-radius:50%; background:#fff; border:0;}
+  .times{display:flex; justify-content:space-between; font-size:12px; color:var(--dim); margin:2px 1px 10px;}
+  .times span:first-child{color:var(--text); font-weight:650;}
+  .transport{display:flex; align-items:center; justify-content:center; gap:26px;}
+  .rnd{width:54px; height:54px; border-radius:50%; background:rgba(255,255,255,.07); border:1px solid var(--line2); font-size:13px; font-weight:700; color:var(--text);}
+  .play{width:70px; height:70px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    background:linear-gradient(135deg,#5b8cff,#8b5cf6); box-shadow:0 10px 26px rgba(90,120,255,.42);}
+  .play svg{width:28px; height:28px; fill:#fff;}
+  .play:disabled{opacity:.45; box-shadow:none;}
+
+  /* engine */
+  .seg{display:grid; grid-template-columns:1fr 1fr 1fr; gap:7px;}
+  .seg button{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; padding:10px 4px; border-radius:14px;
+    background:rgba(255,255,255,.05); border:1px solid var(--line); font-size:12.5px; font-weight:650; line-height:1.25; color:var(--dim);}
+  .seg button b{font-size:13.5px; color:var(--text);}
+  .seg button small{font-size:10px; font-weight:500; color:var(--dim2);}
+  .seg button.on{background:linear-gradient(135deg, rgba(108,156,255,.28), rgba(155,123,255,.22)); border-color:rgba(108,156,255,.65); color:var(--text); box-shadow:0 0 0 1px rgba(108,156,255,.35), 0 8px 20px rgba(70,100,255,.18);}
+  .seg button.on small{color:var(--dim);}
+  .subrow{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:12px; padding-top:12px; border-top:1px solid var(--line);}
+  .subrow.dimmed{opacity:.45;}
+  .tname{font-size:13.5px; font-weight:650;}
+  .tdesc{font-size:11px; color:var(--dim); margin-top:1px;}
+  .switch{flex:0 0 auto; min-width:62px; height:34px; padding:0 12px; border-radius:999px; font-size:12px; font-weight:750; letter-spacing:.4px;
+    background:rgba(255,255,255,.09); border:1px solid var(--line2); color:var(--dim);}
+  .switch.on{background:linear-gradient(135deg,#2bba7d,#3ddc97); color:#052014; border-color:transparent; box-shadow:0 4px 14px rgba(61,220,151,.3);}
+  .miniseg{display:flex; background:rgba(255,255,255,.06); border:1px solid var(--line); border-radius:11px; padding:2px; flex:0 0 auto;}
+  .miniseg button{padding:6px 11px; border-radius:9px; font-size:12px; font-weight:650; color:var(--dim);}
+  .miniseg button.on{background:rgba(108,156,255,.3); color:var(--text);}
+
+  /* key & speed */
+  .grid2{display:grid; grid-template-columns:1fr; gap:14px;}
+  @media (min-width:420px){ .grid2{grid-template-columns:1.05fr 1fr; gap:16px;} }
+  .stepper{display:grid; grid-template-columns:52px 1fr 52px; gap:8px; align-items:stretch;}
+  .stepper .step{height:64px; border-radius:16px; background:rgba(255,255,255,.07); border:1px solid var(--line2); font-size:24px; font-weight:500; color:var(--text);}
+  .stepper .step:disabled{opacity:.28;}
+  .keyval{height:64px; border-radius:16px; background:rgba(255,255,255,.05); border:1px solid var(--line); display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.05;}
+  .keyval b{font-size:24px; font-weight:750; color:var(--key); font-variant-numeric:tabular-nums;}
+  .keyval b small{font-size:11px; font-weight:600; color:var(--dim); margin-left:2px;}
+  .keyval em{font-style:normal; font-size:10.5px; color:var(--dim); margin-top:2px; letter-spacing:.2px;}
+  .keyval.zero b{color:var(--text);}
+  .keyval.shift{background:linear-gradient(135deg, rgba(255,180,84,.16), rgba(255,140,60,.08)); border-color:rgba(255,180,84,.45);}
+  .spdhead{display:flex; align-items:baseline; justify-content:space-between; margin-bottom:4px;}
+  #spdVal{font-size:20px; font-weight:750; font-variant-numeric:tabular-nums; color:var(--text);}
+  #speed{width:100%; height:34px; margin:0;}
+  #speed::-webkit-slider-runnable-track{height:7px; border-radius:4px; background:linear-gradient(90deg,var(--accent) 0%, var(--accent) calc(var(--p,0.5)*100%), rgba(255,255,255,.10) calc(var(--p,0.5)*100%));}
+  #speed::-webkit-slider-thumb{-webkit-appearance:none; width:22px; height:22px; margin-top:-7.5px; border-radius:50%; background:#fff; box-shadow:0 1px 7px rgba(0,0,0,.6); border:0;}
+  #speed::-moz-range-track{height:7px; border-radius:4px; background:rgba(255,255,255,.10);}
+  #speed::-moz-range-progress{height:7px; border-radius:4px; background:var(--accent);}
+  #speed::-moz-range-thumb{width:22px; height:22px; border-radius:50%; background:#fff; border:0;}
+  .presets{display:flex; gap:6px; margin-top:5px;}
+  .presets button{flex:1; height:32px; border-radius:10px; background:rgba(255,255,255,.06); border:1px solid var(--line); font-size:12px; font-weight:650; color:var(--dim); font-variant-numeric:tabular-nums;}
+  .presets button.on{background:rgba(108,156,255,.26); border-color:rgba(108,156,255,.6); color:var(--text);}
+
+  /* loop */
+  .looprow{display:flex; align-items:center; gap:8px;}
+  .loopbtn{height:46px; min-width:56px; padding:0 14px; border-radius:14px; font-weight:750; font-size:14px;
+    background:rgba(255,255,255,.06); border:1px solid var(--line2); color:var(--dim);}
+  .loopbtn.a.set{background:rgba(61,220,151,.16); border-color:rgba(61,220,151,.65); color:var(--loop);}
+  .loopbtn.b.set{background:rgba(61,220,151,.16); border-color:rgba(61,220,151,.65); color:var(--loop);}
+  .loopbtn.b.on{background:linear-gradient(135deg,#2bba7d,#3ddc97); color:#052014; border-color:transparent; box-shadow:0 4px 14px rgba(61,220,151,.3);}
+  .loopbtn.clear{font-size:12.5px; font-weight:650;}
+  .loopinfo{margin-left:auto; display:flex; flex-direction:column; align-items:flex-end; gap:1px; font-size:11.5px; color:var(--dim); font-variant-numeric:tabular-nums;}
+  .loopinfo b{color:var(--text); font-weight:650;}
+  .loophint{margin-top:8px; font-size:11px; color:var(--dim2);}
+
+  /* footer & debug */
+  footer{margin:16px 4px 0; font-size:10.5px; color:var(--dim2); line-height:1.6; text-align:center;}
+  details.debug{margin-top:12px; border-radius:16px; background:rgba(255,255,255,.03); border:1px solid var(--line); padding:0;}
+  details.debug summary{padding:11px 14px; font-size:12px; color:var(--dim); cursor:pointer;}
+  details.debug pre{margin:0; padding:0 14px 12px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:10.5px; color:#9fb0c8; white-space:pre-wrap; word-break:break-word; max-height:220px; overflow:auto; user-select:text; -webkit-user-select:text;}
+
+  /* sheet (R2 browser) */
+  .sheet{position:fixed; inset:0; z-index:50; display:flex; align-items:flex-end; justify-content:center;}
+  .sheet .backdrop{position:absolute; inset:0; background:rgba(0,0,0,.62); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);}
+  .panel{position:relative; width:100%; max-width:480px; max-height:84vh; display:flex; flex-direction:column;
+    background:#11141c; border:1px solid var(--line2); border-radius:22px 22px 0 0; box-shadow:0 -10px 50px rgba(0,0,0,.6); padding:14px 14px calc(14px + env(safe-area-inset-bottom));}
+  @media (min-width:640px){ .sheet{align-items:center;} .panel{border-radius:22px; max-height:76vh; padding-bottom:14px;} }
+  .panelhead{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;}
+  .panelhead h2{margin:0; font-size:15px; font-weight:750;}
+  .panelhead span{font-size:11.5px; color:var(--dim); font-weight:500; margin-left:6px;}
+  .closebtn{width:34px; height:34px; border-radius:50%; background:rgba(255,255,255,.08); font-size:16px; color:var(--dim);}
+  .search{width:100%; height:42px; border-radius:12px; border:1px solid var(--line2); background:rgba(255,255,255,.06); color:var(--text);
+    padding:0 13px; font-size:14px; font-family:inherit; outline:none; margin-bottom:8px;}
+  .search:focus{border-color:rgba(108,156,255,.7);}
+  .r2status{font-size:11.5px; color:var(--dim); margin:0 2px 6px;}
+  .r2list{overflow-y:auto; -webkit-overflow-scrolling:touch; flex:1; margin:0 -6px; padding:0 6px;}
+  .r2row{display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; text-align:left; padding:11px 10px; border-radius:12px; margin-bottom:3px; background:rgba(255,255,255,.035); border:1px solid transparent;}
+  .r2row:active{background:rgba(108,156,255,.18); border-color:rgba(108,156,255,.4);}
+  .r2row .rt{font-size:13.5px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .r2row .rf{font-size:10.5px; color:var(--dim2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-top:1px;}
+  .r2row .go{font-size:11px; color:var(--accent); flex:0 0 auto;}
+
+  /* toast */
+  #toast{position:fixed; left:50%; bottom:calc(26px + env(safe-area-inset-bottom)); transform:translate(-50%, 12px); z-index:60;
+    padding:10px 16px; border-radius:999px; background:rgba(26,30,42,.96); border:1px solid var(--line2); font-size:12.5px; font-weight:600;
+    box-shadow:0 10px 30px rgba(0,0,0,.5); opacity:0; pointer-events:none; transition:opacity .18s, transform .18s; max-width:88vw; text-align:center;}
+  #toast.show{opacity:1; transform:translate(-50%,0);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round">
+          <path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/>
+        </svg>
+      </div>
+      <div>
+        <h1>DSP Test</h1>
+        <p>Rubber Band R3 / R2 vs WSOLA</p>
+      </div>
+    </div>
+    <div class="badge" id="badge" data-st="idle"><span class="dot"></span><span id="badgeText">대기</span></div>
+  </header>
+
+  <div class="chips" id="chips">
+    <span class="chip" id="chipEngine">엔진 <b>R3</b></span>
+    <span class="chip" id="chipLatency">지연 <b>—</b></span>
+    <span class="chip" id="chipUnderrun">언더런 <b>—</b></span>
+    <span class="chip" id="chipFormant">포먼트 <b>보존</b></span>
+    <span class="chip" id="chipWin">윈도우 <b>표준</b></span>
+    <span class="chip" id="chipCtx">ctx <b>—</b></span>
+    <span class="chip" id="chipWasm">WASM <b>261 KB</b></span>
+  </div>
+
+  <div class="err hidden" id="errBanner">
+    <pre id="errText"></pre>
+    <button id="errClose" aria-label="닫기">✕</button>
+  </div>
+
+  <!-- 음원 -->
+  <section class="card">
+    <div class="label">음원</div>
+    <div class="srcrow">
+      <button class="srcbtn primary" id="btnFile">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V6a2 2 0 0 1 2-2h5l2 2h5a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M12 14v-5M9.5 11.5 12 9l2.5 2.5"/></svg>
+        기기 파일 열기
+      </button>
+      <button class="srcbtn" id="btnR2">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 0 0 .4-9 6.5 6.5 0 0 0-12.6 1.8A3.8 3.8 0 0 0 6 19h11.5z"/></svg>
+        R2 93곡
+      </button>
+    </div>
+    <input type="file" id="fileInput" accept="audio/*" class="hidden">
+    <div class="srcinfo"><span id="srcInfo">아직 음원이 없습니다</span><span id="srcKind"></span></div>
+    <div class="loadwrap hidden" id="loadWrap">
+      <div class="loadbar"><div class="loadfill" id="loadFill"></div></div>
+      <div class="loadtext" id="loadText">불러오는 중…</div>
+    </div>
+  </section>
+
+  <!-- 재생 -->
+  <section class="card">
+    <div class="trackline">
+      <span id="trackTitle">—</span>
+      <span id="trackMeta" class="num"></span>
+    </div>
+    <div class="seekouter">
+      <div class="seektrack">
+        <div class="loopzone" id="loopZone"></div>
+        <div class="seekfill" id="seekFill"></div>
+      </div>
+      <input type="range" id="seek" min="0" max="1" step="0.0005" value="0" aria-label="재생 위치">
+    </div>
+    <div class="times num"><span id="tCur">0:00</span><span id="tDur">0:00</span></div>
+    <div class="transport">
+      <button class="rnd" id="btnBack5" aria-label="5초 뒤로">−5s</button>
+      <button class="play" id="btnPlay" aria-label="재생/일시정지" disabled>
+        <svg id="icoPlay" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg>
+        <svg id="icoPause" viewBox="0 0 24 24" class="hidden"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>
+      </button>
+      <button class="rnd" id="btnFwd5" aria-label="5초 앞으로">+5s</button>
+    </div>
+  </section>
+
+  <!-- 엔진 -->
+  <section class="card">
+    <div class="label">엔진</div>
+    <div class="seg" id="engineSeg">
+      <button data-engine="rb-r3"><b>Rubber Band</b><b>R3</b><small>finer · 고음질</small></button>
+      <button data-engine="rb-r2"><b>Rubber Band</b><b>R2</b><small>faster · 경량</small></button>
+      <button data-engine="wsola"><b>WSOLA</b><small>본 앱 방식</small></button>
+    </div>
+    <div class="subrow" id="formantWrap">
+      <div><div class="tname">포먼트 보존</div><div class="tdesc">Rubber Band 전용 · 음색/공명 유지</div></div>
+      <button class="switch" id="btnFormant" role="switch" aria-checked="true">ON</button>
+    </div>
+    <div class="subrow" id="winRow">
+      <div><div class="tname">R3 윈도우</div><div class="tdesc">짧게 = CPU·지연 ↓ / 표준 = 최대 음질</div></div>
+      <div class="miniseg" id="winSeg">
+        <button data-win="short">짧게</button>
+        <button data-win="standard">표준</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 키 · 속도 -->
+  <section class="card">
+    <div class="grid2">
+      <div>
+        <div class="label">키 변환</div>
+        <div class="stepper">
+          <button class="step" id="keyMinus" aria-label="반음 내리기">−</button>
+          <button class="keyval zero" id="keyVal" aria-label="원래 키로"><b><span id="keyNum">0</span><small>st</small></b><em id="keySub">Original</em></button>
+          <button class="step" id="keyPlus" aria-label="반음 올리기">+</button>
+        </div>
+      </div>
+      <div>
+        <div class="spdhead"><div class="label" style="margin:0">속도</div><span id="spdVal">1.00x</span></div>
+        <input type="range" id="speed" min="0.50" max="1.50" step="0.01" value="1" aria-label="재생 속도">
+        <div class="presets" id="speedPresets">
+          <button data-speed="0.75">0.75x</button>
+          <button data-speed="1">1.0x</button>
+          <button data-speed="1.25">1.25x</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- A-B 반복 -->
+  <section class="card">
+    <div class="label">A–B 구간 반복</div>
+    <div class="looprow">
+      <button class="loopbtn a" id="btnA">A</button>
+      <button class="loopbtn b" id="btnB">B</button>
+      <button class="loopbtn clear" id="btnLoopClear">해제</button>
+      <div class="loopinfo num"><span>A <b id="aVal">–</b></span><span>B <b id="bVal">–</b></span></div>
+    </div>
+    <div class="loophint">A → B 순서로 현재 위치를 지정하면 그 구간을 반복합니다 (엔진 내부에서 크로스페이드로 이어 붙임).</div>
+  </section>
+
+  <details class="debug">
+    <summary>디버그 로그</summary>
+    <pre id="log"></pre>
+  </details>
+
+  <footer>
+    Rubber Band Library 4.0.0 (GPL-2.0-or-later) · @ainsej/rubberband-wasm 4.0.1 · WSOLA from chord-charts<br>
+    오디오는 깃허브에 저장되지 않습니다. 기기 파일은 브라우저 메모리에서만 처리됩니다.
+  </footer>
+</div>
+
+<!-- R2 곡 선택 시트 -->
+<div class="sheet hidden" id="sheet">
+  <div class="backdrop" id="sheetBackdrop"></div>
+  <div class="panel" role="dialog" aria-modal="true" aria-label="R2 녹음 목록">
+    <div class="panelhead">
+      <h2>R2 93곡<span id="r2Count"></span></h2>
+      <button class="closebtn" id="btnSheetClose" aria-label="닫기">✕</button>
+    </div>
+    <input class="search" id="r2Search" type="search" placeholder="곡 제목 검색…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+    <div class="r2status" id="r2Status">목록을 불러오는 중…</div>
+    <div class="r2list" id="r2List"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function(){
+'use strict';
+
+var APP_VER = '1.0.0';
+var R2_BASE = 'https://worship-audio.practicejazz.workers.dev';
+var R2_KEY = '3927';
+var WASM_URL = './rubberband.wasm?v=' + APP_VER;
+var RB_PROC_URL = './rubberband-processor.js?v=' + APP_VER;
+var WSOLA_PROC_URL = './wsola-worklet.js?v=' + APP_VER;
+
+/* RubberBandOption flags (RubberBandStretcher.h, Rubber Band 4.0.0) */
+var OPT = {
+  ProcessRealTime: 0x00000001,
+  WindowShort: 0x00100000,
+  FormantPreserved: 0x01000000,
+  PitchHighConsistency: 0x04000000,
+  ChannelsTogether: 0x10000000,
+  EngineFiner: 0x20000000
+};
+
+function $(id){ return document.getElementById(id); }
+var $badge = $('badge'), $badgeText = $('badgeText');
+var $chips = { engine: $('chipEngine'), latency: $('chipLatency'), underrun: $('chipUnderrun'), formant: $('chipFormant'), win: $('chipWin'), ctx: $('chipCtx'), wasm: $('chipWasm') };
+var $errBanner = $('errBanner'), $errText = $('errText');
+var $btnFile = $('btnFile'), $btnR2 = $('btnR2'), $fileInput = $('fileInput'), $srcInfo = $('srcInfo'), $srcKind = $('srcKind');
+var $loadWrap = $('loadWrap'), $loadFill = $('loadFill'), $loadText = $('loadText');
+var $trackTitle = $('trackTitle'), $trackMeta = $('trackMeta');
+var $seek = $('seek'), $seekFill = $('seekFill'), $loopZone = $('loopZone'), $tCur = $('tCur'), $tDur = $('tDur');
+var $btnBack5 = $('btnBack5'), $btnFwd5 = $('btnFwd5'), $btnPlay = $('btnPlay'), $icoPlay = $('icoPlay'), $icoPause = $('icoPause');
+var $engineSeg = $('engineSeg'), $formantWrap = $('formantWrap'), $btnFormant = $('btnFormant'), $winRow = $('winRow'), $winSeg = $('winSeg');
+var $keyMinus = $('keyMinus'), $keyPlus = $('keyPlus'), $keyVal = $('keyVal'), $keyNum = $('keyNum'), $keySub = $('keySub');
+var $speed = $('speed'), $spdVal = $('spdVal'), $speedPresets = $('speedPresets');
+var $btnA = $('btnA'), $btnB = $('btnB'), $btnLoopClear = $('btnLoopClear'), $aVal = $('aVal'), $bVal = $('bVal');
+var $log = $('log'), $toast = $('toast');
+var $sheet = $('sheet'), $sheetBackdrop = $('sheetBackdrop'), $btnSheetClose = $('btnSheetClose'), $r2Search = $('r2Search'), $r2List = $('r2List'), $r2Status = $('r2Status'), $r2Count = $('r2Count');
+
+/* ---------- state ---------- */
+var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+var S = {
+  ctx: null,
+  audio: null,            // { ch:[Int16Array,Int16Array], sr, len, dur, name, source }
+  engine: 'rb-r3',
+  formant: true,
+  r3win: isIOS ? 'short' : 'standard',
+  semitones: 0,
+  speed: 1,
+  loopA: null,
+  loopB: null,
+  playing: false,
+  posBase: 0,
+  posAt: 0,
+  active: null,           // current engine adapter
+  buildSeq: 0,
+  buildTick: 0,
+  meta: {},
+  underruns: 0,
+  dragging: false,
+  dragPos: 0,
+  loading: false,
+  buildErr: ''
+};
+
+/* ---------- log & errors ---------- */
+var logLines = [];
+function pad(n, w){ n = String(n); while (n.length < w) n = '0' + n; return n; }
+function stamp(){ var d = new Date(); return pad(d.getHours(),2)+':'+pad(d.getMinutes(),2)+':'+pad(d.getSeconds(),2)+'.'+pad(d.getMilliseconds(),3); }
+function log(msg){
+  var line = stamp() + ' ' + msg;
+  logLines.push(line); if (logLines.length > 220) logLines.shift();
+  $log.textContent = logLines.join('\n');
+  try { console.log('[dsp-test] ' + msg); } catch(e){}
+}
+function errText(e){ if (!e) return '알 수 없는 오류'; if (e.stack) return String(e.stack); if (e.message) return String(e.message); return String(e); }
+var errTimer = 0;
+function showError(msg, warn){
+  log((warn ? 'WARN: ' : 'ERROR: ') + msg);
+  $errBanner.classList.remove('hidden');
+  $errBanner.classList.toggle('warnbox', !!warn);
+  $errText.textContent = (warn ? '⚠ ' : '✕ ') + msg;
+  if (!warn) setBadge('error');
+}
+function hideError(){ $errBanner.classList.add('hidden'); $errText.textContent = ''; }
+$errText.addEventListener('click', function(){});
+$errBanner.addEventListener('dblclick', hideError);
+$errText.style.cursor = 'pointer';
+$errText.title = '두 번 탭하면 닫힘';
+$('errClose').addEventListener('click', function(){ hideError(); if (S.active && !S.buildErr) setBadge(S.playing ? 'playing' : 'ready'); });
+
+window.addEventListener('error', function(ev){
+  showError('window.error: ' + (ev.message || ev.error || 'unknown') + (ev.filename ? (' @ ' + ev.filename + ':' + ev.lineno) : ''));
+});
+window.addEventListener('unhandledrejection', function(ev){
+  var r = ev.reason; showError('unhandledrejection: ' + errText(r));
+});
+try { log('start ' + APP_VER + ' · iOS=' + isIOS + ' · UA=' + navigator.userAgent); } catch(e){}
+
+/* ---------- toast ---------- */
+var toastTimer = 0;
+function toast(msg){
+  $toast.textContent = msg; $toast.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(function(){ $toast.classList.remove('show'); }, 2200);
+}
+
+/* ---------- badge & chips ---------- */
+function engineLabel(en){
+  if (en === 'rb-r3') return 'R3';
+  if (en === 'rb-r2') return 'R2';
+  return 'WSOLA';
+}
+function setBadge(st){
+  $badge.setAttribute('data-st', st);
+  var en = engineLabel(S.engine);
+  var txt = en + ' · ';
+  if (st === 'idle') txt += '대기';
+  else if (st === 'building') txt += '준비 중…';
+  else if (st === 'ready') txt += '준비됨';
+  else if (st === 'playing') txt += '재생 중';
+  else if (st === 'error') txt += '오류';
+  else if (st === 'nodata') txt += '음원 없음';
+  else txt += st;
+  $badgeText.textContent = txt;
+}
+function updateChips(){
+  var en = S.engine;
+  $chips.engine.innerHTML = '엔진 <b>' + engineLabel(en) + '</b>' + (S.active && S.active.engineVersion ? ' <b>v' + S.active.engineVersion + '</b>' : '');
+  if (S.meta.latencyMs != null) $chips.latency.innerHTML = '지연 <b>' + Math.round(S.meta.latencyMs) + ' ms</b>';
+  else if (en === 'wsola') $chips.latency.innerHTML = '지연 <b>≈21 ms</b> <span style="opacity:.6">(이론치)</span>';
+  else $chips.latency.innerHTML = '지연 <b>재생 시 측정</b>';
+
+  if (en === 'wsola') {
+    $chips.underrun.innerHTML = '언더런 <b>—</b>';
+    $chips.formant.innerHTML = '포먼트 <b>—</b>';
+    $chips.win.classList.add('hidden');
+  } else {
+    var u = S.underruns;
+    $chips.underrun.innerHTML = '언더런 <b>' + u + '</b>';
+    $chips.underrun.className = 'chip' + (u > 0 ? ' err' : '');
+    $chips.formant.innerHTML = '포먼트 <b>' + (S.formant ? '보존' : '이동') + '</b>';
+    $chips.win.classList.toggle('hidden', en !== 'rb-r3');
+    $chips.win.innerHTML = '윈도우 <b>' + (S.r3win === 'short' ? '짧게' : '표준') + '</b>';
+  }
+  $chips.ctx.innerHTML = 'ctx <b>' + (S.ctx ? (S.ctx.sampleRate/1000).toFixed(1) + ' kHz' : '—') + '</b>';
+  $chips.ctx.className = 'chip' + (S.ctx && S.ctx.state === 'running' ? ' ok' : '');
+  var engineOk = S.active && S.active.engineVersion && ((S.engine === 'rb-r3' && S.active.engineVersion === 3) || (S.engine === 'rb-r2' && S.active.engineVersion === 2));
+  $chips.engine.className = 'chip' + (engineOk ? ' ok' : '');
+}
+
+/* ---------- AudioContext ---------- */
+function ensureCtx(){
+  if (!S.ctx) {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) throw new Error('이 브라우저는 Web Audio를 지원하지 않습니다.');
+    S.ctx = new AC();
+    log('AudioContext created: ' + S.ctx.sampleRate + ' Hz, state=' + S.ctx.state);
+    S.ctx.onstatechange = function(){
+      log('ctx.state -> ' + S.ctx.state);
+      updateChips();
+    };
+  }
+  return S.ctx;
+}
+function unlockAudio(){
+  try {
+    var ctx = ensureCtx();
+    if (ctx.state === 'suspended') { var p = ctx.resume(); if (p && p.catch) p.catch(function(e){ log('ctx.resume err: ' + errText(e)); }); }
+    var b = ctx.createBuffer(1, 1, ctx.sampleRate), src = ctx.createBufferSource();
+    src.buffer = b; src.connect(ctx.destination); src.start(0);
+  } catch(e){ log('unlockAudio failed: ' + errText(e)); }
+}
+
+/* ---------- adapters ---------- */
+var rbCache = { moduleFor: new WeakSet(), wasm: null, wasmErr: null };
+
+function ensureRBModule(ctx){
+  if (rbCache.moduleFor.has(ctx)) return rbCache.wasm ? Promise.resolve(rbCache.wasm) : Promise.reject(new Error('wasm 로드 실패 (이전 오류): ' + rbCache.wasmErr));
+  if (!ctx.audioWorklet || !ctx.audioWorklet.addModule) return Promise.reject(new Error('AudioWorklet 미지원 (HTTPS 필요)'));
+  var jobs = [ctx.audioWorklet.addModule(RB_PROC_URL).then(function(){ rbCache.moduleFor.add(ctx); log('worklet module added: rubberband-processor.js'); })];
+  if (!rbCache.wasm && !rbCache.wasmErr) {
+    jobs.push(fetch(WASM_URL).then(function(r){
+      if (!r.ok) throw new Error('rubberband.wasm HTTP ' + r.status);
+      return r.arrayBuffer();
+    }).then(function(ab){ rbCache.wasm = ab; log('rubberband.wasm fetched: ' + ab.byteLength + ' bytes'); }));
+  }
+  return Promise.all(jobs).then(function(){
+    if (!rbCache.wasm) throw new Error('wasm 로드 실패: ' + rbCache.wasmErr);
+    return rbCache.wasm;
+  }, function(e){ rbCache.wasmErr = errText(e); throw e; });
+}
+
+function rbOptions(engine, formant, r3win){
+  var o = OPT.ProcessRealTime | OPT.PitchHighConsistency;
+  if (engine === 'rb-r3') { o |= OPT.EngineFiner | OPT.ChannelsTogether; if (r3win === 'short') o |= OPT.WindowShort; }
+  if (formant) o |= OPT.FormantPreserved;
+  return o >>> 0;
+}
+
+function RBAdapter(ctx, node, engine, opts){
+  this.type = 'rb'; this.ctx = ctx; this.node = node; this.engine = engine;
+  this.opts = { formant: opts.formant, r3win: opts.r3win };
+  this.options = opts.bits; this.engineVersion = opts.engineVersion || 0;
+  this.playing = false;
+}
+RBAdapter.prototype.connect = function(dest){ this.node.connect(dest); };
+RBAdapter.prototype.disconnect = function(){ try { this.node.disconnect(); } catch(e){} };
+RBAdapter.prototype.setBuffer = function(ch, sr){
+  var n = ch[0].length, L = new Float32Array(n), R = new Float32Array(n);
+  var a = ch[0], b = ch[1] || ch[0];
+  for (var i = 0; i < n; i++) { L[i] = a[i] / 32768; R[i] = b[i] / 32768; }
+  this.node.port.postMessage({ type: 'buffer', channels: [L, R], sampleRate: sr }, [L.buffer, R.buffer]);
+};
+RBAdapter.prototype.play = function(){ this.node.port.postMessage({ type: 'play' }); this.playing = true; };
+RBAdapter.prototype.pause = function(){ this.node.port.postMessage({ type: 'pause' }); this.playing = false; };
+RBAdapter.prototype.seek = function(sec){ this.node.port.postMessage({ type: 'seek', seconds: sec }); };
+RBAdapter.prototype.setTempo = function(v){ this.node.port.postMessage({ type: 'speed', value: v }); };
+RBAdapter.prototype.setPitch = function(semi){ this.node.port.postMessage({ type: 'pitch', value: Math.pow(2, semi / 12) }); };
+RBAdapter.prototype.setLoop = function(a, b){
+  if (a != null && b != null) this.node.port.postMessage({ type: 'loopRange', start: a, end: b, active: true });
+  else this.node.port.postMessage({ type: 'loopRange', start: 0, end: 0, active: false });
+};
+RBAdapter.prototype.close = function(){
+  try { this.node.port.postMessage({ type: 'close' }); } catch(e){}
+  try { this.node.disconnect(); } catch(e){}
+  try { this.node.port.onmessage = null; if (this.node.port.close) this.node.port.close(); } catch(e){}
+  this.playing = false;
+};
+
+function createRB(ctx, engine, formant, r3win){
+  var bits = rbOptions(engine, formant, r3win);
+  return ensureRBModule(ctx).then(function(wasmBuf){
+    return new Promise(function(resolve, reject){
+      var t0 = performance.now();
+      var node;
+      try {
+        node = new AudioWorkletNode(ctx, 'rubberband-processor', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
+      } catch(e){ reject(e); return; }
+      var ad, settled = false;
+      var timer = setTimeout(function(){
+        if (settled) return; settled = true;
+        try { node.port.postMessage({ type: 'close' }); node.disconnect(); } catch(e){}
+        reject(new Error('RubberBand worklet 초기화 시간 초과 (10초)'));
+      }, 10000);
+      node.onprocessorerror = function(ev){
+        var m = 'AudioWorklet processorerror (rubberband-processor)' + (ev && ev.message ? ': ' + ev.message : '');
+        if (ad) { if (typeof ad.onProcessorError === 'function') ad.onProcessorError(m); } else log(m);
+      };
+      node.port.onmessage = function(ev){
+        var d = ev.data || {};
+        if (d.type === 'ready') {
+          if (settled) return; settled = true; clearTimeout(timer);
+          ad.engineVersion = d.engineVersion || 0;
+          log('RB ready: engine=' + engine + ' options=0x' + ('00000000' + bits.toString(16)).slice(-8) + ' → getEngineVersion=' + d.engineVersion + ' (' + Math.round(performance.now() - t0) + ' ms)');
+          if ((engine === 'rb-r3' && d.engineVersion !== 3) || (engine === 'rb-r2' && d.engineVersion !== 2)) {
+            showError('엔진 버전 불일치: 요청 ' + engineLabel(engine) + ' 인데 wasm이 v' + d.engineVersion + ' 로 보고했습니다.', true);
+          }
+          resolve(ad);
+        } else if (d.type === 'error') {
+          if (!settled) { settled = true; clearTimeout(timer); reject(new Error('worklet init failed: ' + d.error)); }
+          else if (ad && typeof ad.onProcessorError === 'function') ad.onProcessorError('worklet error: ' + d.error);
+        } else if (d.type === 'position') {
+          if (ad && typeof ad.onPosition === 'function') ad.onPosition(d.seconds, d.underruns);
+        } else if (d.type === 'meta') {
+          if (ad && typeof ad.onMeta === 'function') ad.onMeta(d);
+        } else if (d.type === 'ended') {
+          if (ad && typeof ad.onEnded === 'function') ad.onEnded();
+        }
+      };
+      ad = new RBAdapter(ctx, node, engine, { formant: formant, r3win: r3win, bits: bits });
+      var bytes = wasmBuf.slice(0);
+      try {
+        node.port.postMessage({ type: 'initialise', wasm: bytes, channels: 2, options: bits }, [bytes]);
+      } catch(e){ clearTimeout(timer); settled = true; reject(e); }
+    });
+  });
+}
+
+/* WSOLA adapter */
+var wsolaModuleFor = new WeakSet();
+function ensureWSOLA(ctx){
+  if (wsolaModuleFor.has(ctx)) return Promise.resolve();
+  if (!ctx.audioWorklet || !ctx.audioWorklet.addModule) return Promise.reject(new Error('AudioWorklet 미지원 (HTTPS 필요)'));
+  return ctx.audioWorklet.addModule(WSOLA_PROC_URL).then(function(){
+    wsolaModuleFor.add(ctx); log('worklet module added: wsola-worklet.js');
+  });
+}
+function WSOLAAdapter(ctx, node){
+  this.type = 'wsola'; this.ctx = ctx; this.node = node; this.engine = 'wsola'; this.opts = {};
+  this.engineVersion = 0; this.playing = false;
+}
+WSOLAAdapter.prototype.connect = function(dest){ this.node.connect(dest); };
+WSOLAAdapter.prototype.disconnect = function(){ try { this.node.disconnect(); } catch(e){} };
+WSOLAAdapter.prototype.setBuffer = function(ch, sr){
+  var c0 = new Int16Array(ch[0]), c1 = new Int16Array(ch[1] || ch[0]);
+  this.node.port.postMessage({ type: 'load', ch: [c0, c1], len: c0.length, sr: sr }, [c0.buffer, c1.buffer]);
+};
+WSOLAAdapter.prototype.play = function(){ this.node.port.postMessage({ type: 'play' }); this.playing = true; };
+WSOLAAdapter.prototype.pause = function(){ this.node.port.postMessage({ type: 'pause' }); this.playing = false; };
+WSOLAAdapter.prototype.seek = function(sec){ this.node.port.postMessage({ type: 'seek', sec: sec }); };
+WSOLAAdapter.prototype.setTempo = function(v){ this.node.port.postMessage({ type: 'speed', speed: v }); };
+WSOLAAdapter.prototype.setPitch = function(semi){ this.node.port.postMessage({ type: 'ratio', ratio: Math.pow(2, semi / 12) }); };
+WSOLAAdapter.prototype.setLoop = function(a, b){
+  if (a != null && b != null) this.node.port.postMessage({ type: 'loop', a: a, b: b });
+  else this.node.port.postMessage({ type: 'loop', a: null, b: null });
+};
+WSOLAAdapter.prototype.close = function(){
+  try { this.node.port.postMessage({ type: 'unload' }); } catch(e){}
+  try { this.node.disconnect(); } catch(e){}
+  try { this.node.port.onmessage = null; if (this.node.port.close) this.node.port.close(); } catch(e){}
+  this.playing = false;
+};
+function createWSOLA(ctx){
+  return ensureWSOLA(ctx).then(function(){
+    return new Promise(function(resolve, reject){
+      var node;
+      try {
+        node = new AudioWorkletNode(ctx, 'wtc-pitch', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
+      } catch(e){ reject(e); return; }
+      var ad = new WSOLAAdapter(ctx, node);
+      node.onprocessorerror = function(ev){
+        var m = 'AudioWorklet processorerror (wsola-worklet)' + (ev && ev.message ? ': ' + ev.message : '');
+        if (typeof ad.onProcessorError === 'function') ad.onProcessorError(m);
+      };
+      node.port.onmessage = function(ev){
+        var d = ev.data || {};
+        if (d.type === 'time') { if (typeof ad.onPosition === 'function') ad.onPosition(d.sec, null); }
+        else if (d.type === 'ended') { if (typeof ad.onEnded === 'function') ad.onEnded(); }
+      };
+      log('WSOLA ready (wtc-pitch)');
+      resolve(ad);
+    });
+  });
+}
+
+/* ---------- engine lifecycle ---------- */
+function createAdapter(engine){
+  if (engine === 'wsola') return createWSOLA(S.ctx);
+  return createRB(S.ctx, engine, S.formant, S.r3win);
+}
+
+var adapterHandlersAttached = false;
+function attachHandlers(ad){
+  ad.onPosition = function(sec, underruns){
+    if (ad !== S.active) return;
+    if (typeof sec === 'number' && isFinite(sec)) { S.posBase = sec; S.posAt = performance.now(); }
+    if (typeof underruns === 'number') {
+      if (underruns !== S.underruns) { S.underruns = underruns; updateChips(); }
+    }
+  };
+  ad.onEnded = function(){
+    if (ad !== S.active) return;
+    log('ended (' + S.engine + ')');
+    S.playing = false; S.posAt = 0; S.posBase = S.audio ? S.audio.dur : 0;
+    updatePlayUI(); setBadge('ready');
+  };
+  ad.onMeta = function(m){
+    if (ad !== S.active) return;
+    S.meta = { engineVersion: m.engineVersion, startDelay: m.startDelay, startPad: m.startPad, sampleRate: m.sampleRate, options: m.options, latencyMs: m.startDelay / m.sampleRate * 1000 };
+    log('meta: engineVersion=' + m.engineVersion + ' startDelay=' + m.startDelay + ' frames (' + Math.round(S.meta.latencyMs) + ' ms) startPad=' + m.startPad + ' options=0x' + ('00000000' + (m.options >>> 0).toString(16)).slice(-8) + ' speed=' + m.speed + ' pitch=' + m.pitchScale);
+    updateChips();
+  };
+  ad.onProcessorError = function(msg){
+    if (ad !== S.active) return;
+    showError(msg);
+  };
+}
+
+function clampPos(p){
+  if (!S.audio) return 0;
+  p = Math.max(0, Math.min(S.audio.dur - 0.03, p));
+  if (S.loopA != null && S.loopB != null && S.loopB > S.loopA) {
+    var L = S.loopB - S.loopA;
+    var u = (p - S.loopA) % L; if (u < 0) u += L;
+    p = S.loopA + u;
+  }
+  return p;
+}
+
+function rebuildEngine(autoplay){
+  if (!S.ctx || !S.audio) return Promise.resolve();
+  var seq = ++S.buildSeq;
+  var audio = S.audio;
+  var wasPlaying = !!autoplay || S.playing;
+  var pos = clampPos(curPos());
+  var old = S.active;
+  S.playing = false;
+  S.buildErr = '';
+  if (old) old.disconnect();
+  setBadge('building');
+  updatePlayUI();
+  var t0 = performance.now();
+  return createAdapter(S.engine).then(function(ad){
+    if (seq !== S.buildSeq) { ad.close(); log('stale engine build discarded'); return; }
+    attachHandlers(ad);
+    ad.setBuffer(audio.ch, audio.sr);
+    ad.setTempo(S.speed);
+    ad.setPitch(S.semitones);
+    ad.setLoop(S.loopA, S.loopB);
+    ad.connect(S.ctx.destination);
+    ad.seek(pos);
+    S.active = ad;
+    S.meta = {}; S.underruns = 0;
+    if (old) old.close();
+    S.posBase = pos; S.posAt = performance.now();
+    log('engine active: ' + S.engine + ' in ' + Math.round(performance.now() - t0) + ' ms');
+    updateChips(); updateEngineUI(); updatePlayUI();
+    if (wasPlaying) startPlay(); else setBadge('ready');
+    return true;
+  }).catch(function(e){
+    if (seq !== S.buildSeq) return;
+    log('engine build FAILED: ' + errText(e));
+    showError(S.engine + ' 엔진 생성 실패: ' + (e && e.message ? e.message : e));
+    if (old) {
+      // rollback to the previous engine
+      try {
+        old.connect(S.ctx.destination);
+        S.active = old; S.engine = old.engine;
+        if (old.type === 'rb') { S.formant = old.opts.formant; S.r3win = old.opts.r3win; }
+        if (wasPlaying) { old.play(); S.playing = true; S.posAt = performance.now(); }
+        updateEngineUI(); updateChips();
+        setBadge(S.playing ? 'playing' : 'ready');
+      } catch(e2){ log('rollback failed: ' + errText(e2)); }
+    } else {
+      setBadge('error');
+    }
+    updatePlayUI();
+  });
+}
+
+/* ---------- position & transport ---------- */
+function curPos(){
+  if (!S.audio) return 0;
+  var p = S.posBase;
+  if (S.playing && S.posAt) {
+    p = S.posBase + ((performance.now() - S.posAt) / 1000) * S.speed;
+    var max = S.audio.dur;
+    if (p > max) p = max;
+    if (S.loopA != null && S.loopB != null && S.loopB > S.loopA) {
+      var L = S.loopB - S.loopA;
+      if (p >= S.loopB) p = S.loopA + ((p - S.loopA) % L);
+    }
+  }
+  return Math.max(0, p);
+}
+function fmt(s, tenth){
+  if (!isFinite(s) || s < 0) s = 0;
+  var m = Math.floor(s / 60), sec = s - m * 60;
+  if (tenth) return m + ':' + (sec < 10 ? '0' : '') + sec.toFixed(1);
+  var r = Math.floor(sec + 0.0001);
+  if (r >= 60) { m += 1; r -= 60; }
+  return m + ':' + (r < 10 ? '0' : '') + r;
+}
+function doSeek(p){
+  if (!S.audio) return;
+  p = clampPos(p);
+  S.posBase = p; S.posAt = performance.now();
+  if (S.active) S.active.seek(p);
+  updateTransportUI(true);
+}
+function startPlay(){
+  if (!S.audio) return;
+  if (!S.active) { rebuildEngine(true); return; }
+  if (!(S.loopA != null && S.loopB != null) && curPos() >= S.audio.dur - 0.08) {
+    S.posBase = 0; S.active.seek(0);
+  } else {
+    S.posBase = clampPos(curPos());
+  }
+  S.posAt = performance.now();
+  S.active.play();
+  S.playing = true;
+  updatePlayUI(); setBadge('playing');
+}
+function togglePlay(){
+  if (!S.audio) { toast('먼저 음원을 불러오세요'); return; }
+  unlockAudio();
+  if (S.playing) {
+    var p = curPos();
+    if (S.active) S.active.pause();
+    S.playing = false; S.posBase = p; S.posAt = 0;
+    updatePlayUI(); setBadge('ready');
+  } else {
+    startPlay();
+  }
+}
+function updatePlayUI(){
+  $icoPlay.classList.toggle('hidden', S.playing);
+  $icoPause.classList.toggle('hidden', !S.playing);
+  $btnPlay.disabled = !S.audio;
+}
+function updateTransportUI(force){
+  if (!S.audio) return;
+  var dur = S.audio.dur;
+  var p = S.dragging ? S.dragPos : curPos();
+  if (S.dragging) $seek.value = dur ? (p / dur) : 0;
+  var f = dur ? Math.max(0, Math.min(1, p / dur)) : 0;
+  $seekFill.style.width = (f * 100).toFixed(2) + '%';
+  var ts = fmt(p), td = fmt(dur);
+  if (force || $tCur.textContent !== ts) $tCur.textContent = ts;
+  if (force || $tDur.textContent !== td) $tDur.textContent = td;
+  if (force && !S.dragging) $seek.value = f;
+}
+
+/* ---------- key / speed / loop ---------- */
+function setSemitones(v){
+  v = Math.max(-12, Math.min(12, Math.round(v)));
+  S.semitones = v;
+  if (S.active) S.active.setPitch(v);
+  updateKeyUI();
+}
+function updateKeyUI(){
+  var v = S.semitones;
+  $keyNum.textContent = (v > 0 ? '+' : '') + v;
+  $keySub.textContent = v === 0 ? 'Original' : (v + ' st ' + (v > 0 ? '높게' : '낮게'));
+  $keyVal.classList.toggle('zero', v === 0);
+  $keyVal.classList.toggle('shift', v !== 0);
+  $keyMinus.disabled = v <= -12;
+  $keyPlus.disabled = v >= 12;
+}
+function setSpeed(v){
+  var p = curPos();
+  v = Math.round(Math.max(0.5, Math.min(1.5, v)) * 100) / 100;
+  S.speed = v;
+  S.posBase = p; S.posAt = S.playing ? performance.now() : 0;
+  if (S.active) S.active.setTempo(v);
+  updateSpeedUI();
+}
+function updateSpeedUI(){
+  $spdVal.textContent = S.speed.toFixed(2) + 'x';
+  $speed.value = S.speed;
+  $speed.style.setProperty('--p', ((S.speed - 0.5) / 1.0).toFixed(3));
+  var btns = $speedPresets.querySelectorAll('button');
+  for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('on', Math.abs(parseFloat(btns[i].getAttribute('data-speed')) - S.speed) < 0.005);
+}
+function loopActive(){ return S.loopA != null && S.loopB != null && S.loopB > S.loopA; }
+function applyLoop(restart){
+  var a = S.loopA, b = loopActive() ? S.loopB : null;
+  if (S.active) S.active.setLoop(a, b);
+  if (loopActive() && S.audio) {
+    if (restart) doSeek(a);
+    else { var p = curPos(); var cp = clampPos(p); if (Math.abs(cp - p) > 0.01) doSeek(cp); }
+  }
+  updateLoopUI();
+}
+function updateLoopUI(){
+  if (S.audio) {
+    var dur = S.audio.dur;
+    $loopZone.style.display = loopActive() ? 'block' : 'none';
+    if (loopActive()) {
+      $loopZone.style.left = (S.loopA / dur * 100).toFixed(3) + '%';
+      $loopZone.style.width = ((S.loopB - S.loopA) / dur * 100).toFixed(3) + '%';
+    }
+    $aVal.textContent = S.loopA != null ? fmt(S.loopA, true) : '–';
+    $bVal.textContent = S.loopB != null ? fmt(S.loopB, true) : '–';
+  } else {
+    $loopZone.style.display = 'none'; $aVal.textContent = '–'; $bVal.textContent = '–';
+  }
+  $btnA.classList.toggle('set', S.loopA != null);
+  $btnB.classList.toggle('set', S.loopB != null);
+  $btnB.classList.toggle('on', loopActive());
+}
+
+/* ---------- engine / formant / window UI ---------- */
+function updateEngineUI(){
+  var btns = $engineSeg.querySelectorAll('button');
+  for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('on', btns[i].getAttribute('data-engine') === S.engine);
+  var isWS = S.engine === 'wsola';
+  $formantWrap.classList.toggle('dimmed', isWS);
+  $btnFormant.classList.toggle('on', S.formant && !isWS);
+  $btnFormant.textContent = isWS ? '—' : (S.formant ? 'ON' : 'OFF');
+  $btnFormant.setAttribute('aria-checked', String(S.formant && !isWS));
+  $winRow.classList.toggle('hidden', S.engine !== 'rb-r3');
+  var wb = $winSeg.querySelectorAll('button');
+  for (var j = 0; j < wb.length; j++) wb[j].classList.toggle('on', wb[j].getAttribute('data-win') === S.r3win);
+  updateChips();
+}
+
+/* ---------- source loading ---------- */
+function setLoading(on, msg, got, total){
+  S.loading = !!on;
+  $loadWrap.classList.toggle('hidden', !on);
+  if (!on) return;
+  if (total > 0) {
+    var f = Math.max(0, Math.min(1, got / total));
+    $loadFill.style.width = (f * 100).toFixed(1) + '%';
+    $loadText.textContent = msg + ' — ' + (got/1048576).toFixed(1) + ' / ' + (total/1048576).toFixed(1) + ' MB (' + Math.round(f*100) + '%)';
+  } else {
+    $loadFill.style.width = '35%';
+    $loadText.textContent = msg + (got ? ' — ' + (got/1048576).toFixed(1) + ' MB' : '');
+  }
+}
+
+function resetTransportState(){
+  S.playing = false; S.posBase = 0; S.posAt = 0; S.dragging = false;
+  S.loopA = null; S.loopB = null; S.meta = {}; S.underruns = 0;
+  S.semitones = 0; S.speed = 1;
+}
+
+function loadDecoded(arrayBuffer, name, source){
+  return new Promise(function(resolve, reject){
+    var ctx = ensureCtx();
+    setLoading(true, '디코딩 중…', arrayBuffer.byteLength, arrayBuffer.byteLength);
+    var p;
+    try { p = ctx.decodeAudioData(arrayBuffer); } catch(e){ reject(e); return; }
+    Promise.resolve(p).then(function(decoded){
+      var nch = Math.min(2, decoded.numberOfChannels), len = decoded.length, sr = decoded.sampleRate;
+      var L = decoded.getChannelData(0), R = nch > 1 ? decoded.getChannelData(1) : L;
+      var c0 = new Int16Array(len), c1 = new Int16Array(len);
+      for (var i = 0; i < len; i++) {
+        var a = L[i] * 32767, b = R[i] * 32767;
+        c0[i] = a > 32767 ? 32767 : a < -32768 ? -32768 : Math.round(a);
+        c1[i] = b > 32767 ? 32767 : b < -32768 ? -32768 : Math.round(b);
+      }
+      S.audio = { ch: [c0, c1], sr: sr, len: len, dur: len / sr, name: name, source: source };
+      log('decoded: "' + name + '" ' + nch + 'ch(→2) ' + sr + ' Hz ' + (len / sr).toFixed(1) + ' s, ' + (len * 2 * 2 / 1048576).toFixed(1) + ' MB int16');
+      resetTransportState();
+      var seqAtStart = S.buildSeq;
+      if (S.active) { S.active.close(); S.active = null; }
+      updateSourceUI(); updateKeyUI(); updateSpeedUI(); updateLoopUI(); updateTransportUI(true); updatePlayUI();
+      return rebuildEngine(true).then(function(){ setLoading(false); resolve(true); });
+    }).catch(function(e){
+      setLoading(false);
+      reject(e);
+    });
+  });
+}
+
+function updateSourceUI(){
+  if (!S.audio) {
+    $srcInfo.textContent = '아직 음원이 없습니다';
+    $srcKind.textContent = '';
+    $trackTitle.textContent = '—';
+    $trackMeta.textContent = '';
+    $tDur.textContent = '0:00'; $tCur.textContent = '0:00';
+    $seek.value = 0; $seekFill.style.width = '0%';
+    return;
+  }
+  var a = S.audio;
+  $srcInfo.textContent = a.name;
+  $srcKind.textContent = (a.source === 'r2' ? 'R2 스트림' : '기기 파일 · 업로드 안 함');
+  $trackTitle.textContent = a.name;
+  $trackMeta.textContent = (a.sr / 1000).toFixed(1) + ' kHz · ' + fmt(a.dur);
+  $tDur.textContent = fmt(a.dur);
+  $tCur.textContent = '0:00';
+  $seek.value = 0; $seekFill.style.width = '0%';
+}
+
+/* R2 catalog sheet */
+var catalog = null, catalogBusy = false, catalogErr = '';
+function openSheet(){
+  $sheet.classList.remove('hidden');
+  $r2Search.value = '';
+  renderR2();
+  if (!catalog && !catalogBusy) loadCatalog();
+  setTimeout(function(){ try { $r2Search.focus(); } catch(e){} }, 80);
+}
+function closeSheet(){ $sheet.classList.add('hidden'); }
+function loadCatalog(){
+  catalogBusy = true; catalogErr = '';
+  $r2Status.textContent = '목록을 불러오는 중…';
+  var cached = null;
+  try { cached = JSON.parse(localStorage.getItem('dsptest.catalog') || 'null'); } catch(e){}
+  if (cached && cached.list && cached.list.length && Date.now() - cached.at < 24 * 3600 * 1000) { catalog = cached.list; renderR2(); }
+  fetch(R2_BASE + '/catalog.json?k=' + encodeURIComponent(R2_KEY), { cache: 'no-store' }).then(function(r){
+    if (!r.ok) throw new Error('catalog.json HTTP ' + r.status);
+    return r.json();
+  }).then(function(list){
+    if (!Array.isArray(list) || !list.length) throw new Error('catalog.json 형식이 예상과 다릅니다');
+    catalog = list;
+    try { localStorage.setItem('dsptest.catalog', JSON.stringify({ at: Date.now(), list: list })); } catch(e){}
+    log('R2 catalog loaded: ' + list.length + ' tracks');
+    catalogBusy = false; renderR2();
+  }).catch(function(e){
+    catalogBusy = false; catalogErr = errText(e);
+    log('R2 catalog error: ' + catalogErr);
+    if (!catalog) { $r2Status.textContent = '목록을 불러오지 못했습니다: ' + catalogErr; }
+  });
+}
+function renderR2(){
+  if (!catalog) {
+    if (catalogErr) $r2Status.textContent = '목록을 불러오지 못했습니다: ' + catalogErr;
+    $r2Count.textContent = ''; $r2List.innerHTML = '';
+    return;
+  }
+  var q = ($r2Search.value || '').trim().toLowerCase();
+  var list = catalog.slice().sort(function(a, b){
+    var ta = String(a.title || a.id || ''), tb = String(b.title || b.id || '');
+    return ta.localeCompare(tb, undefined, { sensitivity: 'base', numeric: true });
+  });
+  var shown = 0, html = '';
+  for (var i = 0; i < list.length; i++) {
+    var r = list[i];
+    var hay = (String(r.title || '') + ' ' + String(r.id || '') + ' ' + String(r.file || '')).toLowerCase();
+    if (q && hay.indexOf(q) < 0) continue;
+    shown++;
+    var t = String(r.title || r.id || '');
+    var esc = t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    var escId = String(r.id || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    html += '<button class="r2row" data-id="' + escId + '"><span style="min-width:0"><span class="rt">' + esc + '</span><br><span class="rf">' + escId + '</span></span><span class="go">불러오기 ›</span></button>';
+  }
+  $r2List.innerHTML = html;
+  $r2Count.textContent = q ? (' · ' + shown + ' / ' + catalog.length) : (' · ' + catalog.length + '곡');
+  $r2Status.textContent = catalogErr ? '저장된 목록 표시 중 (갱신 실패: ' + catalogErr + ')' : (q ? (shown + '곡 찾음') : '곡을 누르면 R2에서 받아 디코드합니다 (워십팀 서버, 키 3927)');
+}
+$r2List.addEventListener('click', function(ev){
+  var el = ev.target;
+  while (el && el !== $r2List && !(el.getAttribute && el.getAttribute('data-id'))) el = el.parentNode;
+  if (!el || el === $r2List) return;
+  var id = el.getAttribute('data-id');
+  var rec = null;
+  for (var i = 0; i < (catalog || []).length; i++) if (catalog[i].id === id) { rec = catalog[i]; break; }
+  if (!rec) return;
+  closeSheet();
+  unlockAudio();
+  loadFromR2(rec);
+});
+$r2Search.addEventListener('input', renderR2);
+$btnR2.addEventListener('click', function(){ unlockAudio(); openSheet(); });
+$btnSheetClose.addEventListener('click', closeSheet);
+$sheetBackdrop.addEventListener('click', closeSheet);
+
+function loadFromR2(rec){
+  var file = String(rec.file || (rec.id + '.m4a'));
+  var url = R2_BASE + '/' + file.split('/').map(encodeURIComponent).join('/') + '?k=' + encodeURIComponent(R2_KEY);
+  var name = String(rec.title || rec.id || file);
+  setLoading(true, name + ' 다운로드…', 0, 0);
+  fetch(url).then(function(res){
+    if (!res.ok) throw new Error('오디오 HTTP ' + res.status + ((res.status === 401 || res.status === 403) ? ' (팀 키 확인)' : ''));
+    var total = parseInt(res.headers.get('Content-Length') || '0', 10) || 0;
+    if (res.body && res.body.getReader) {
+      var reader = res.body.getReader(), chunks = [], got = 0, lastUi = 0;
+      function pump(){
+        return reader.read().then(function(r){
+          if (r.done) {
+            var all = new Uint8Array(got), off = 0;
+            for (var i = 0; i < chunks.length; i++) { all.set(chunks[i], off); off += chunks[i].length; }
+            return all.buffer;
+          }
+          chunks.push(r.value); got += r.value.length;
+          var now = performance.now();
+          if (now - lastUi > 90) { lastUi = now; setLoading(true, name + ' 다운로드…', got, total); }
+          return pump();
+        });
+      }
+      return pump();
+    }
+    return res.arrayBuffer();
+  }).then(function(ab){
+    log('R2 fetched: "' + name + '" ' + ab.byteLength + ' bytes');
+    return loadDecoded(ab, name, 'r2');
+  }).then(function(){ log('loaded from R2: ' + name); }).catch(function(e){
+    setLoading(false);
+    showError('R2 곡 불러오기 실패: ' + errText(e));
+  });
+}
+
+/* local file */
+function readFileAB(f){
+  if (f.arrayBuffer) return f.arrayBuffer();
+  return new Promise(function(res, rej){
+    var fr = new FileReader();
+    fr.onload = function(){ res(fr.result); };
+    fr.onerror = function(){ rej(fr.error || new Error('FileReader error')); };
+    fr.readAsArrayBuffer(f);
+  });
+}
+$btnFile.addEventListener('click', function(){ unlockAudio(); $fileInput.click(); });
+$fileInput.addEventListener('change', function(){
+  var f = $fileInput.files && $fileInput.files[0];
+  if (!f) return;
+  unlockAudio();
+  var name = f.name.replace(/\.[^.]+$/, '');
+  log('file picked: ' + f.name + ' (' + f.size + ' bytes, ' + (f.type || 'type?') + ')');
+  setLoading(true, f.name + ' 읽는 중…', 0, f.size);
+  readFileAB(f).then(function(ab){
+    return loadDecoded(ab, name, 'file');
+  }).then(function(){ log('loaded local file: ' + name); }).catch(function(e){
+    setLoading(false);
+    showError('파일 열기 실패: ' + errText(e));
+  }).then(function(){ $fileInput.value = ''; });
+});
+
+/* ---------- widget events ---------- */
+$engineSeg.addEventListener('click', function(ev){
+  var b = ev.target.closest ? ev.target.closest('button[data-engine]') : null;
+  if (!b) return;
+  var en = b.getAttribute('data-engine');
+  if (S.engine === en && S.active) return;
+  unlockAudio();
+  S.engine = en; S.meta = {}; S.underruns = 0; S.buildErr = '';
+  updateEngineUI(); updateChips();
+  log('engine selected: ' + en);
+  if (S.audio) rebuildEngine(); else setBadge('idle');
+});
+$btnFormant.addEventListener('click', function(){
+  if (S.engine === 'wsola') { toast('WSOLA는 포먼트 보존 기능이 없습니다'); return; }
+  S.formant = !S.formant; updateEngineUI();
+  log('formant -> ' + (S.formant ? 'ON' : 'OFF'));
+  if (S.audio) rebuildEngine();
+});
+$winSeg.addEventListener('click', function(ev){
+  var b = ev.target.closest ? ev.target.closest('button[data-win]') : null;
+  if (!b) return;
+  var w = b.getAttribute('data-win');
+  if (S.r3win === w) return;
+  S.r3win = w; updateEngineUI();
+  log('r3 window -> ' + w);
+  if (S.audio && S.engine === 'rb-r3') rebuildEngine();
+});
+
+$btnPlay.addEventListener('click', togglePlay);
+$btnBack5.addEventListener('click', function(){ if (S.audio) doSeek(curPos() - 5); });
+$btnFwd5.addEventListener('click', function(){ if (S.audio) doSeek(curPos() + 5); });
+
+$seek.addEventListener('input', function(){
+  if (!S.audio) return;
+  S.dragging = true; S.dragPos = parseFloat($seek.value) * S.audio.dur;
+  $tCur.textContent = fmt(S.dragPos);
+  $seekFill.style.width = (parseFloat($seek.value) * 100).toFixed(2) + '%';
+});
+$seek.addEventListener('change', function(){
+  if (!S.audio) return;
+  S.dragging = false;
+  doSeek(parseFloat($seek.value) * S.audio.dur);
+});
+
+$keyMinus.addEventListener('click', function(){ unlockAudio(); setSemitones(S.semitones - 1); });
+$keyPlus.addEventListener('click', function(){ unlockAudio(); setSemitones(S.semitones + 1); });
+$keyVal.addEventListener('click', function(){ if (S.semitones !== 0) { unlockAudio(); setSemitones(0); toast('0 (Original) 로 되돌림'); } });
+
+$speed.addEventListener('input', function(){ unlockAudio(); setSpeed(parseFloat($speed.value)); });
+$speedPresets.addEventListener('click', function(ev){
+  var b = ev.target.closest ? ev.target.closest('button[data-speed]') : null;
+  if (!b) return;
+  unlockAudio(); setSpeed(parseFloat(b.getAttribute('data-speed')));
+});
+
+$btnA.addEventListener('click', function(){
+  if (!S.audio) { toast('먼저 음원을 불러오세요'); return; }
+  unlockAudio();
+  var p = curPos();
+  S.loopA = p;
+  if (S.loopB != null && S.loopB - S.loopA < 0.2) { S.loopB = null; toast('B가 A보다 뒤에 있지 않아 B를 해제했습니다'); }
+  log('loop A = ' + p.toFixed(2));
+  applyLoop(false);
+});
+$btnB.addEventListener('click', function(){
+  if (!S.audio) { toast('먼저 음원을 불러오세요'); return; }
+  unlockAudio();
+  if (S.loopA == null) { toast('먼저 A를 설정하세요'); return; }
+  var p = curPos();
+  if (p <= S.loopA + 0.2) { toast('B는 A보다 0.2초 이상 뒤에 설정하세요'); return; }
+  S.loopB = p;
+  log('loop B = ' + p.toFixed(2) + ' (len ' + (p - S.loopA).toFixed(2) + ' s)');
+  applyLoop(true); // restart from A
+});
+$btnLoopClear.addEventListener('click', function(){
+  if (S.loopA == null && S.loopB == null) return;
+  S.loopA = null; S.loopB = null;
+  log('loop cleared');
+  applyLoop(false);
+});
+
+/* keyboard (MacBook) */
+document.addEventListener('keydown', function(ev){
+  var t = ev.target;
+  var tag = t && t.tagName ? t.tagName.toLowerCase() : '';
+  if (tag === 'input' || tag === 'textarea') return;
+  if ($sheet && !$sheet.classList.contains('hidden')) { if (ev.key === 'Escape') closeSheet(); return; }
+  if (ev.code === 'Space' || ev.key === ' ') { ev.preventDefault(); togglePlay(); }
+  else if (ev.key === 'ArrowLeft') { ev.preventDefault(); if (S.audio) doSeek(curPos() - 5); }
+  else if (ev.key === 'ArrowRight') { ev.preventDefault(); if (S.audio) doSeek(curPos() + 5); }
+  else if (ev.key === 'ArrowUp') { ev.preventDefault(); setSemitones(S.semitones + 1); }
+  else if (ev.key === 'ArrowDown') { ev.preventDefault(); setSemitones(S.semitones - 1); }
+});
+
+/* rAF loop */
+function tick(){
+  if (S.audio) updateTransportUI(false);
+  requestAnimationFrame(tick);
+}
+
+/* ---------- init ---------- */
+updateEngineUI(); updateKeyUI(); updateSpeedUI(); updateLoopUI(); updatePlayUI(); updateTransportUI(true);
+setBadge('idle');
+requestAnimationFrame(tick);
+log('UI ready · default engine ' + S.engine + ' · formant ' + S.formant + ' · r3win ' + S.r3win);
+})();
+</script>
+</body>
+</html>
